@@ -49,16 +49,30 @@ export function mountSpace(root,scene,selected,select) {
   const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d');
   if(!ctx){root.hidden=true;return;}
   const {nodes,links}=scene;
-  let center;
+  let center,flight,focused=false;
   const near=new Set();
-  function focus(key){
+  function focus(key,move=true){
     center=nodes.find(n=>n.key===key);
     near.clear();
     for(const e of links){
       if(e.source===center)near.add(e.target);
       if(e.target===center)near.add(e.source);
     }
-    if(center.screen&&(center.screen.x<20||center.screen.x>width-20||center.screen.y<20||center.screen.y>height-20))target.zoom=1;
+    if(move){
+      // Fit the immediate neighbourhood in the current orientation. Keep
+      // distant branches out of the framing calculation.
+      const destination={x:center.x,y:center.y,z:center.z};
+      const safeX=Math.max(.32,.5-48/(width||canvas.clientWidth||1));
+      const safeY=Math.max(.32,.5-34/(height||canvas.clientHeight||1));
+      let fit=1.55;
+      for(const n of near){
+        const p=project(n,destination,target);
+        if(p.x)fit=Math.min(fit,safeX/Math.abs(p.x));
+        if(p.y)fit=Math.min(fit,safeY/Math.abs(p.y));
+      }
+      focused=true;
+      fly(destination,Math.max(.6,fit));
+    }
     request();
   }
   let colors;
@@ -76,13 +90,23 @@ export function mountSpace(root,scene,selected,select) {
   const target={...view};
   const themeWatch=new MutationObserver(theme);
   themeWatch.observe(document.documentElement,{attributes:true,attributeFilter:['class','style','data-theme']});
-  theme();focus(selected);
-  const project=(x,y,z)=>{
-    const a=Math.cos(view.yaw),b=Math.sin(view.yaw),c=Math.cos(view.pitch),d=Math.sin(view.pitch);
+  const origin={x:0,y:0,z:0},pivot={...origin};
+  theme();focus(selected,false);
+  function fly(to,zoom){
+    hover=null;canvas.title='';canvas.style.cursor='grab';
+    flight={start:performance.now(),from:{...pivot},to,zoom:view.zoom,frameZoom:true};
+    target.zoom=zoom;
+    request();
+  }
+  // Translate in world space before applying yaw, pitch and perspective.
+  // This keeps the pivot under the centre pixel at every zoom and aspect ratio.
+  function project(node,origin,camera){
+    const x=(node.x-origin.x)/extent,y=(node.y-origin.y)/extent,z=(node.z-origin.z)/extent;
+    const a=Math.cos(camera.yaw),b=Math.sin(camera.yaw),c=Math.cos(camera.pitch),d=Math.sin(camera.pitch);
     const u=x*a+z*b,v=z*a-x*b,depth=v*c+y*d;
     const scale=3.8/(3.8-depth);
-    return {x:width/2+u*width*.38*view.zoom*scale,y:height/2+(y*c-v*d)*height*.387*view.zoom*scale,scale};
-  };
+    return {x:u*.38*scale,y:(y*c-v*d)*.387*scale,scale};
+  }
   function circle(x,y,r,paint){
     ctx.fillStyle=paint;ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fill();
   }
@@ -107,10 +131,19 @@ export function mountSpace(root,scene,selected,select) {
     raf=0;
     if(!root.isConnected||!visible||!width||!height)return;
     const dt=Math.min(now-previous,40);previous=now;
-    if(spinning&&!drag&&!hover)target.yaw+=dt*.00022;
+    if(spinning&&!drag&&!hover&&!flight)target.yaw+=dt*.00022;
     const ease=reduced.matches||drag?1:1-Math.exp(-dt/68);
     let moving=false;
+    if(flight){
+      const t=reduced.matches?1:clamp((now-flight.start)/420,0,1);
+      const k=t*t*(3-2*t);
+      for(const axis of ['x','y','z'])pivot[axis]=flight.from[axis]+(flight.to[axis]-flight.from[axis])*k;
+      if(flight.frameZoom)view.zoom=flight.zoom+(target.zoom-flight.zoom)*k;
+      if(t===1){Object.assign(pivot,flight.to);flight=null;}
+      else moving=true;
+    }
     for(const axis of ['yaw','pitch','zoom']){
+      if(axis==='zoom'&&flight?.frameZoom)continue;
       const diff=target[axis]-view[axis];
       if(Math.abs(diff)<.0005||ease===1)view[axis]=target[axis];
       else {view[axis]+=ease*diff;moving=true;}
@@ -118,37 +151,42 @@ export function mountSpace(root,scene,selected,select) {
     ctx.clearRect(0,0,width,height);
     const zoom=Math.sqrt(view.zoom);
     for(const n of nodes){
-      n.screen=project(n.x/extent,n.y/extent,n.z/extent);
+      const p=project(n,pivot,view);
+      n.screen={x:width*(.5+p.x*view.zoom),y:height*(.5+p.y*view.zoom),scale:p.scale};
       n.radius=clamp((n===center?11:n===hover?10:nodes.length>50?4:nodes.length>18?6:8)*zoom*n.screen.scale,3,30);
     }
     const labels=[];
     for(const e of links){
       const a=e.source.screen,b=e.target.screen;
       const active=e.source===(hover||center)||e.target===(hover||center);
+      const showLabel=active||(!focused&&links.length<=8);
       const color=e.conflict?colors.danger:active?colors.accent:colors.muted;
       const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
       if(len<1){
         if(e.source===e.target){
           ctx.strokeStyle=color;ctx.beginPath();ctx.arc(a.x+16,a.y-16,21,0,tau);ctx.stroke();
-          labels.push([e.predicate,a.x+32,a.y-43,color]);
+          if(showLabel)labels.push([e.predicate,a.x+32,a.y-43,color]);
         }
         continue;
       }
       const bend=Math.min(22,len*.10),mx=(a.x+b.x)/2-dy/len*bend,my=(a.y+b.y)/2+dx/len*bend;
-      ctx.lineWidth=active?1.6:1;ctx.strokeStyle=color;ctx.globalAlpha=active?.85:.48;
-      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(mx,my,b.x,b.y);ctx.stroke();ctx.globalAlpha=1;
+      ctx.lineWidth=active?1.6:1;ctx.strokeStyle=color;
+      ctx.globalAlpha=active ? .85 : focused&&!e.conflict ? .23 : .48;
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(mx,my,b.x,b.y);ctx.stroke();
+      ctx.globalAlpha=focused&&!active&&!e.conflict ? .4 : 1;
       const t=.68,x=a.x*(1-t)**2+2*t*(1-t)*mx+b.x*t*t,y=a.y*(1-t)**2+2*t*(1-t)*my+b.y*t*t;
       ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2((my-a.y)*(1-t)+(b.y-my)*t,(mx-a.x)*(1-t)+(b.x-mx)*t));
       ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(5,0);ctx.lineTo(-4,3.5);ctx.lineTo(-4,-3.5);ctx.fill();ctx.restore();
-      if(active||links.length<=8)labels.push([e.predicate,(a.x+2*mx+b.x)/4,(a.y+2*my+b.y)/4,active?color:colors.secondary,dx,dy]);
+      ctx.globalAlpha=1;
+      if(showLabel)labels.push([e.predicate,(a.x+2*mx+b.x)/4,(a.y+2*my+b.y)/4,active?color:colors.secondary,dx,dy]);
     }
     occupied.length=0;
-    const sorted=nodes.slice().sort((a,b)=>a.screen.scale-b.screen.scale);
+    const sorted=nodes.slice().sort((a,b)=>Number(a===center)-Number(b===center)||a.screen.scale-b.screen.scale);
     for(const n of sorted){
       const {x,y}=n.screen,r=n.radius,focus=n===center||n===hover;
       const c=focus||near.has(n)?colors.accent:colors.secondary;
       circle(x,y,r+1.5,colors.paper);
-      ctx.globalAlpha=focus?1:clamp(n.screen.scale*.72,.46,.92);
+      ctx.globalAlpha=focus ? 1 : focused&&!near.has(n) ? .34 : clamp(n.screen.scale*.72,.46,.92);
       circle(x,y,r,c);
       ctx.globalAlpha=1;
       if(focus){
@@ -157,9 +195,9 @@ export function mountSpace(root,scene,selected,select) {
       occupied.push({x,y,w:2*r,h:2*r});
     }
     const hit=[];
-    const shortlist=new Set([hover,center,...[...near].slice(0,24),...sorted.reverse().slice(0,18)]);
+    const shortlist=new Set([center,hover,...[...near].slice(0,24),...sorted.reverse().slice(0,18)]);
     for(const n of shortlist){
-      if(!n)continue;
+      if(!n||focused&&n!==center&&n!==hover&&!near.has(n))continue;
       const {x,y}=n.screen;
       if(x<0||x>width||y<0||y>height)continue;
       const text=n.name+(n.identifier?' · '+n.identifier:'');
@@ -171,6 +209,7 @@ export function mountSpace(root,scene,selected,select) {
       }
     }
     for(const [text,x,y,color,dx=0,dy=0] of labels){
+      if(x<0||x>width||y<0||y>height)continue;
       for(const fraction of [0,-.13,.13,-.22,.22]){
         if(caption(text,x+dx*fraction,y+dy*fraction,color))break;
       }
@@ -191,17 +230,28 @@ export function mountSpace(root,scene,selected,select) {
   visibility.observe(canvas);
   function pick(e){
     const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
-    return targets.find(t=>Math.abs(t.x-x)<t.w/2&&Math.abs(t.y-y)<t.h/2)?.n||
-      nodes.filter(n=>n.screen&&Math.hypot(n.screen.x-x,n.screen.y-y)<n.radius+6).sort((a,b)=>b.screen.scale-a.screen.scale)[0];
+    const label=targets.find(t=>Math.abs(t.x-x)<t.w/2&&Math.abs(t.y-y)<t.h/2);
+    if(label)return label.n;
+    let hit,best=Infinity;
+    for(const n of nodes){
+      if(!n.screen)continue;
+      const d=Math.hypot(n.screen.x-x,n.screen.y-y);
+      if(n===center&&d<=n.radius)return n;
+      if(d<Math.max(n.radius+6,e.pointerType==='touch'?20:0)&&d<best){hit=n;best=d;}
+    }
+    return hit;
   }
   function rotate(dx,dy){
     target.yaw+=dx;target.pitch=clamp(target.pitch+dy,-1.55,1.55);request();
   }
-  function zoom(factor){target.zoom=clamp(target.zoom*factor,.45,3);request();}
+  function zoom(factor){
+    if(flight?.frameZoom){flight.frameZoom=false;target.zoom=view.zoom;}
+    target.zoom=clamp(target.zoom*factor,.45,3);request();
+  }
   canvas.onpointerdown=e=>{
-    if(!e.isPrimary)return;
-    Object.assign(target,view);canvas.setPointerCapture(e.pointerId);
-    drag={x:e.clientX,y:e.clientY,moved:false};hover=null;
+    if(!e.isPrimary||e.button!==0)return;
+    target.yaw=view.yaw;target.pitch=view.pitch;canvas.setPointerCapture(e.pointerId);
+    drag={x:e.clientX,y:e.clientY,moved:false,node:pick(e)};hover=null;
   };
   canvas.onpointermove=e=>{
     if(!e.isPrimary)return;
@@ -211,14 +261,15 @@ export function mountSpace(root,scene,selected,select) {
       drag={x:e.clientX,y:e.clientY,moved:true};rotate(dx*.008,-dy*.008);
     }else{
       const n=pick(e);
-      if(n!==hover){hover=n;canvas.style.cursor=n?'pointer':'grab';canvas.title=n?n.name+' · '+n.type:'';request();}
+      if(n!==hover){hover=n;canvas.style.cursor=n?'pointer':'grab';canvas.title=n?[n.name,n.type].filter(Boolean).join(' · '):'';request();}
     }
   };
   canvas.onpointerup=e=>{
     if(!e.isPrimary)return;
-    const n=drag&&!drag.moved&&pick(e);
+    const n=drag&&!drag.moved&&drag.node;
     drag=null;request();
-    if(n&&n!==center)select(n.key);
+    if(n===center)focus(n.key);
+    else if(n)select(n.key);
   };
   canvas.onpointercancel=()=>{drag=null;request();};
   canvas.onpointerleave=()=>{hover=null;request();};
@@ -233,8 +284,15 @@ export function mountSpace(root,scene,selected,select) {
   spin.onclick=()=>{spinning=!spinning;spin.setAttribute('aria-pressed',String(spinning));spin.textContent=spinning?'暂停旋转':'自动旋转';request();};
   root.querySelector('[data-in]').onclick=()=>zoom(1.2);
   root.querySelector('[data-out]').onclick=()=>zoom(1/1.2);
-  root.querySelector('[data-reset]').onclick=()=>{const turn=Math.round((view.yaw-scene.home.yaw)/tau);Object.assign(target,scene.home,{yaw:scene.home.yaw+turn*tau});request();};
+  function reset(){
+    focused=false;
+    const turn=Math.round((view.yaw-scene.home.yaw)/tau);
+    Object.assign(target,scene.home,{yaw:scene.home.yaw+turn*tau});
+    fly(origin,scene.home.zoom);
+  }
+  root.querySelector('[data-reset]').onclick=reset;
   canvas.onkeydown=e=>{
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();reset();return;}
     const commands={ArrowLeft:()=>rotate(-.15,0),ArrowRight:()=>rotate(.15,0),ArrowUp:()=>rotate(0,.15),ArrowDown:()=>rotate(0,-.15),'+':()=>zoom(1.2),'-':()=>zoom(1/1.2)};
     if(Object.hasOwn(commands,e.key)){e.preventDefault();commands[e.key]();}
   };

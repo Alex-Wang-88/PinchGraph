@@ -11,7 +11,7 @@ self.onmessage=async ({data})=>{
         wasmBinaryPath:assets+'vision_wasm_internal.wasm',
       },{
         baseOptions:{modelAssetPath:assets+'hand_landmarker.task',delegate:'CPU'},
-        runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.6,minTrackingConfidence:.6,
+        runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.6,minTrackingConfidence:.6,
       });
       self.postMessage({kind:'ready'});
     }else if(data.frame){

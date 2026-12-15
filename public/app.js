@@ -18,6 +18,9 @@ for(const node of nodes)picker.add(new Option(node.name,node.key));
 const space=mountSpace($('.graph'),layout({nodes,edges,conflicts}),nodes[0].key,select);
 function select(key){
   space.focus(key);
+  showRelations(key);
+}
+function showRelations(key){
   picker.value=key;
   $('h2').textContent=byKey.get(key).name;
   const related=$('#related');
@@ -32,4 +35,4 @@ function select(key){
   }
 }
 picker.onchange=()=>select(picker.value);
-select(nodes[0].key);
+showRelations(nodes[0].key);

@@ -1,8 +1,8 @@
 # PinchGraph
 
-用一只手探索三维关系图谱。用摄像头识别拇指与食指的距离，捏合缩小、分开放大，张掌移动来旋转视角。也支持鼠标和键盘。
+用一只手或两只手探索三维关系图谱。三种方式缩放，四种方式旋转，也支持鼠标和键盘。
 
-**One-hand 3D graph explorer.** Pinch to zoom out, spread to zoom in, and move an open palm to rotate. Hand tracking runs locally in a Web Worker. No account, server-side inference or API key required.
+**3D graph explorer with one- and two-hand controls.** Pinch, curl your fingers or bring both hands together to zoom out. Reverse to zoom in. Rotate by moving a palm, pointing, waving an edge-on hand or turning your wrist. Hand tracking runs locally in a Web Worker.
 
 ![PinchGraph 星空观测图谱](preview.png)
 
@@ -28,13 +28,19 @@ Use Node.js 22+ and a recent Chromium browser. Run the commands above and open t
 | --- | --- |
 | 点击「手势操控」，允许摄像头 | 开启单手追踪和镜像预览 |
 | 拇指和食指逐渐靠近 / 分开 | 缩小 / 放大，保持指距即停止缩放 |
+| 五指逐渐收拢 / 展开 | 缩小 / 放大 |
+| 双手相向靠近 / 向外拉开 | 缩小 / 放大，静止的另一只手不参与开合 |
 | 张开手掌，稳定片刻后上下左右移动 | 旋转视角 |
+| 伸出食指，收起其他手指 | 移动食指或改变指向来旋转 |
+| 侧掌摆动、翻转手腕 | 拨动图谱、水平旋转 |
 | 握拳或移出画面 | 暂停手势输入 |
 | 拖动、滚轮、方向键、加减键 | 旋转与缩放。使用键盘时先聚焦画布 |
-| 点选节点、下拉菜单或关联按钮 | 查看该节点的关系 |
-| 复位 | 恢复初始视角和倍率 |
+| 点选节点、节点名称、下拉选项或关联按钮 | 镜头平滑对准该节点，突出显示直接关系，旋转和缩放以它为中心 |
+| 点击「复位」或在画布上按 Esc | 返回全图，保留当前节点的关系详情 |
 
-预览用黄点标出拇指尖（4）和食指尖（8），青色十字表示掌心。相对指距用掌宽和掌长的均值校正，减轻手离镜头远近变化的影响。「全部编号」显示 21 个关键点。请让一只手完整入镜，保持光照充足。
+黄点标出当前动作的关键点，青色十字表示掌心。「全部编号」显示每只手的 21 个关键点。展开「识别详情」可看手势轨迹、食指方向、掌面法向、各动作分数和最近三秒的强度曲线。1.0 是动作触发门槛，多个动作同时达到门槛时只执行一种。快速拨动带短暂惯性，开启系统减少动态效果可禁用惯性。
+
+请让指尖和手腕完整入镜。翻腕时会暂缓缩放，待掌面稳定后可继续捏合。预览中的像素指距来自画面投影，缩放还结合了指尖深度和手掌大小。快速挥动、侧掌遮挡或两手重叠时可能丢失跟踪，恢复后从新位置继续操作。
 
 **隐私**　摄像头默认关闭。视频帧只在浏览器内处理，不上传、不保存、不录音。「隐藏画面」只收起预览。点击「关闭手势」、切换到其他标签页或离开页面会释放摄像头。
 

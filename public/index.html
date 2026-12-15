@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>PinchGraph · 单手探索三维图谱</title>
+  <title>PinchGraph · 手势探索三维图谱</title>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
 </head>
@@ -18,9 +18,9 @@
       <div class="top"><h1>星空观测</h1><span id="stats"></span>
         <select aria-label="选中节点"></select>
       </div>
-      <canvas class="ki-diagram" tabindex="0" aria-label="方向键旋转，加减键缩放，或使用菜单选择节点"></canvas>
+      <canvas class="ki-diagram" tabindex="0" aria-label="点选节点居中，方向键旋转，加减键缩放，Esc 返回全图"></canvas>
       <div class="bar">
-        <span data-hand-hint role="status">拖动旋转　滚轮缩放　点选节点查看关联</span>
+        <span data-hand-hint role="status">拖动旋转　滚轮缩放　点选聚焦　Esc 返回全图</span>
         <div>
           <button data-hand aria-pressed="false">手势操控</button>
           <button data-orbit aria-pressed="false">自动旋转</button>
@@ -29,7 +29,7 @@
       </div>
     </section>
     <section class="details"><h2></h2><div id="related"></div></section>
-    <footer>单手张掌移动旋转 · 拇指和食指捏合缩小，分开放大 · 握拳暂停<br>开启手势后，摄像头画面仅在本机处理。</footer>
+    <footer>张掌、食指、侧掌或翻腕旋转 · 捏合、抓握或双手开合缩放 · 握拳暂停<br>开启手势后，摄像头画面仅在本机处理。</footer>
   </main>
 </body>
 </html>

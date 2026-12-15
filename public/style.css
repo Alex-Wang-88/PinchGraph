@@ -40,6 +40,15 @@ h1,h2 {font-size:18px; margin:0; color:var(--ink)}
 .ki-hand-preview>div:first-child {justify-content:space-between}
 .ki-hand-preview canvas {display:block; width:100%; max-height:34vh; object-fit:contain; border-radius:8px}
 .ki-hand-preview b,.ki-hand-message [data-hand-hint] {color:var(--accent)}
+.ki-hand-preview details { min-width:0; font-size:12px; }
+.ki-hand-preview summary { cursor:pointer; color:var(--accent); }
+.ki-hand-preview [data-pose] { padding-top:6px; }
+.ki-hand-preview .ki-votes { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr)); gap:3px 10px; margin:7px 0; }
+.ki-hand-preview details svg { display:block; width:100%; height:30px; fill:none; }
+.ki-hand-preview .ki-votes > div { display:grid; grid-template-columns:5em minmax(0,1fr) 3em; align-items:center; gap:6px; }
+.ki-hand-preview .ki-votes meter { width:100%; height:12px; }
+.ki-hand-preview .ki-votes output { text-align:right; }
+.ki-hand-preview .ki-votes .ki-winner span { color:var(--accent); font-weight:600; }
 .ki-hand-preview label {cursor:pointer; accent-color:var(--accent)}
 .details {padding:18px 22px; margin-top:14px; gap:20px}
 .details button {font-size:13px; color:var(--accent); background:var(--tint); border-color:transparent}
