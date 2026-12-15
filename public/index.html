@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PinchGraph · 单手探索三维图谱</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header>
+    <svg viewBox="0 0 36 36" aria-hidden="true"><path d="M7 22 16 6l14 11-11 13Z M7 22l23-5M16 6l3 24" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="22" r="5"/><circle cx="16" cy="6" r="4"/><circle cx="30" cy="17" r="4"/><circle cx="19" cy="30" r="3"/></svg>
+    <strong>PinchGraph</strong>
+    <button id="theme">深色模式</button>
+  </header>
+  <main>
+    <section class="graph" aria-label="交互式三维图谱">
+      <div class="top"><h1>星空观测</h1><span id="stats"></span>
+        <select aria-label="选中节点"></select>
+      </div>
+      <canvas class="ki-diagram" tabindex="0" aria-label="方向键旋转，加减键缩放，或使用菜单选择节点"></canvas>
+      <div class="bar">
+        <span data-hand-hint role="status">拖动旋转　滚轮缩放　点选节点查看关联</span>
+        <div>
+          <button data-hand aria-pressed="false">手势操控</button>
+          <button data-orbit aria-pressed="false">自动旋转</button>
+          <button data-out aria-label="缩小">−</button><button data-in aria-label="放大">＋</button><button data-reset>复位</button>
+        </div>
+      </div>
+    </section>
+    <section class="details"><h2></h2><div id="related"></div></section>
+    <footer>单手张掌移动旋转 · 拇指和食指捏合缩小，分开放大 · 握拳暂停<br>开启手势后，摄像头画面仅在本机处理。</footer>
+  </main>
+</body>
+</html>

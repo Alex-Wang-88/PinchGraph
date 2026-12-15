@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {layout} from '../public/pages/knowledge-space.js';
+const graph=JSON.parse(await readFile(new URL('../public/graph.json',import.meta.url)));
+const original=structuredClone(graph);
+const scene=layout(graph);
+assert.deepEqual(graph,original);
+assert.equal(new Set(scene.nodes.map(n=>n.key)).size,graph.nodes.length);
+assert.ok(scene.nodes.length&&scene.nodes.every(n=>[n.x,n.y,n.z].every(Number.isFinite)));
+assert.ok(scene.links.every(e=>scene.nodes.includes(e.source)&&scene.nodes.includes(e.target)));
+console.log('PASS independent 3D layout and link endpoints');

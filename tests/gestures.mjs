@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {gestureMotion} from '../public/pages/hand-controls.js';
+
+const motion=gestureMotion();
+const palm=(gap=1,x=.5,scale=.15,open=true)=>{
+  const p=Array.from({length:21},()=>({x,y:.65-scale}));
+  p[0].y=.65;
+  p[5].x-=scale*.375;p[17].x+=scale*.375;
+  for(const i of [8,12,16,20])p[i].y=.65-scale*(open?1.8:.7);
+  p[4]={x:x+gap*scale*.75,y:p[8].y};
+  return p;
+};
+let time=0;
+const frame=(...hands)=>motion(hands,time+=50);
+assert.deepEqual(frame(palm()),{mode:'rotate'});
+assert.equal(frame(palm(1.01,.501)).dx,undefined);
+assert.ok(frame(palm(1,.44)).dx>0);
+assert.equal(frame(palm(1,.44,.2)).factor,undefined);
+const pinch=frame(palm(.2,.49));
+assert.ok(pinch.factor<1&&pinch.dx===undefined);
+for(let i=0;i<8;i++)frame(palm(.2));
+assert.deepEqual(frame(palm(.2)),{mode:'zoom'});
+assert.ok(frame(palm(1)).factor>1);
+for(let i=0;i<12;i++)frame(palm());
+assert.ok(frame(palm(1,.6)).dx<0);
+assert.equal(frame(palm(.1,.6,.15,false)).mode,'idle');
+assert.equal(frame(palm(.12)).factor,undefined);
+assert.equal(frame().mode,'idle');
+assert.equal(frame(palm(.1)).factor,undefined);
+assert.ok(frame(palm(.9)).factor>1);
+time+=500;
+assert.equal(frame(palm(.1)).factor,undefined);
+console.log('PASS one-hand pinch, release, scale invariance, jitter, rotation lock and reacquisition');
